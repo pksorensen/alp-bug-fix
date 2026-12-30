@@ -37,7 +37,7 @@ fail_setup() { out "UDFALD: fejl — $*"; exit 2; }
 CARD="${AGENTICS_TASK_ID:-}"
 [ -n "$CARD" ] || fail_setup "runneren gav ikke kortets id (AGENTICS_TASK_ID mangler — kræver pks ≥ 7.52.0 på runneren). Opdatér runneren og kør «Afslut» igen, eller merg PR'et på GitHub og flyt kortet."
 # Runneren afviser selv id'er med andre tegn; tjekket her holder også hvis den ikke gør.
-[[ "$CARD" =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]{7,199}$ ]] || fail_setup "AGENTICS_TASK_ID har en form linjen ikke kender"
+[[ "$CARD" =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}$ ]] || fail_setup "AGENTICS_TASK_ID har en form linjen ikke kender"
 BRANCH="${BRANCH_PREFIX}${CARD:0:8}"
 MARKER="<!-- alp-bug-fix kort:${CARD} -->"
 

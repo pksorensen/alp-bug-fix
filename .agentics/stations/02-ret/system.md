@@ -41,7 +41,7 @@ MARKER="<!-- alp-bug-fix kort:${CARD} -->"
 
 Grennavnet er `alp/bug-` og de første 8 tegn af kort-id'et. Markøren bærer HELE
 kort-id'et og står som sidste linje i PR-beskrivelsen.
-Variablerne overlever ikke til næste Bash-kald — sæt dem igen hvert gang du bruger dem.
+Variablerne overlever ikke til næste Bash-kald — sæt dem igen hver gang du bruger dem.
 
 ## Sådan gør du
 
@@ -56,7 +56,7 @@ bash /tmp/alp-bug-fix/tools/gh.sh pr list --head "$BRANCH" --state all --json nu
 
 - Ingen gren og intet PR: fortsæt med trin 1.
 - Et ÅBENT PR fra grenen med `ours: true`: kortet er kørt før, og rettelsen ligger
-  allerede klar. Lav intet nyt. Gå til trin 7's tjek (`pr view`), og afslut med
+  allerede klar. Lav intet nyt. Gå til trin 8's tjek (`pr view`), og afslut med
   `success` og det PR, hvis tjekket holder.
 - Alt andet (grenen findes uden PR, PR'et er lukket eller merget, eller `ours: false`
   — en anden kort-id med samme 8 tegn): lav intet. Meld `failure` med
