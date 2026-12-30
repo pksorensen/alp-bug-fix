@@ -1,0 +1,9 @@
+{
+  "name": "Bugfix",
+  "description": "Ét kort, én fejl: linjen finder årsagen i projektets repo, retter den med en fokuseret test som et pull request, og et menneske godkender. Derefter merger linjen.",
+  "version": "0.1.0",
+  "marketplace": {
+    "slug": "bug-fix",
+    "tags": ["Fejlretning", "Tests", "GitHub"]
+  }
+}

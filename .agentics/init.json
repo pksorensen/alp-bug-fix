@@ -1,0 +1,6 @@
+{
+  "createTask": {
+    "title": "Bug: <hvad der går galt>",
+    "description": "Hvad sker der, og hvad burde der ske? Hvor ses det (side, kommando, endpoint)? Tag gerne filstier, logudsnit og fejlbeskeder med — jo mere præcist, jo hurtigere finder linjen årsagen."
+  }
+}
