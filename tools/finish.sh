@@ -28,7 +28,8 @@
 set -uo pipefail
 
 BRANCH_PREFIX="${BRANCH_PREFIX:-alp/bug-}"
-WAIT_MINUTES="${WAIT_MINUTES:-20}"
+WAIT_MINUTES="${WAIT_MINUTES:-100}"
+RELEASE_LABEL="${RELEASE_LABEL:-ready-to-release}"
 DRY_RUN="${DRY_RUN:-0}"
 
 out() { echo "$*"; }
@@ -109,6 +110,30 @@ esac
 [ "$(jq -r .isDraft <<<"$pr")" = "true" ] && { out "UDFALD: udkast — PR'et er markeret som udkast; linjen merger ikke et udkast · $url"; exit 1; }
 [ "$(jq -r .reviewDecision <<<"$pr")" = "CHANGES_REQUESTED" ] && { out "UDFALD: ændringer ønsket — en reviewer har bedt om ændringer på GitHub · $url"; exit 1; }
 
+# Repoer hvis merge-krav venter på en label (agentic-live-www: `ready-to-release` starter
+# e2e + deploy-staging, og release-gate er rød uden dem) får den sat her — EFTER sidste
+# opdatering af grenen, for labeled-eventen ER triggeren, og CI fjerner labelen igen når
+# kørslen starter. Et repo uden labelen springer det hele over.
+has_label=0
+labels="$(gh label list --repo "$REPO" --limit 200 --json name -q '.[].name' 2>/dev/null || true)"
+if grep -qx -- "$RELEASE_LABEL" <<<"$labels"; then
+  has_label=1
+fi
+if [ "$(jq -r .mergeStateStatus <<<"$pr")" = "BEHIND" ]; then
+  out "Grenen er bagud — opdaterer den fra standardgrenen …"
+  gh pr update-branch "$num" --repo "$REPO" >/dev/null 2>&1 \
+    || { out "UDFALD: konflikt — grenen kunne ikke opdateres automatisk · $url"; exit 1; }
+  sleep 20
+fi
+if [ "$has_label" = "1" ]; then
+  gh api -X DELETE "repos/$REPO/issues/$num/labels/$RELEASE_LABEL" >/dev/null 2>&1 || true
+  gh api -X POST "repos/$REPO/issues/$num/labels" -f "labels[]=$RELEASE_LABEL" >/dev/null 2>&1 \
+    || fail_setup "kunne ikke sætte labelen $RELEASE_LABEL"
+  since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  out "Satte $RELEASE_LABEL — repoets fulde gate (fx e2e) kører nu; det kan tage en time."
+  sleep 30
+fi
+
 # Vent på checks der stadig kører, og på at GitHub har regnet mergebarheden ud.
 deadline=$(( $(date +%s) + WAIT_MINUTES * 60 ))
 while :; do
@@ -131,6 +156,20 @@ while :; do
   # Checks læses fra statusCheckRollup på samme opslag: en fejl der giver tomt svar må
   # ikke kunne læses som «ingen checks». Et element er enten en CheckRun
   # (status/conclusion) eller en StatusContext (state).
+  # Samme check kan stå flere gange (kørslen før og efter labelen); kun den nyeste tæller.
+  pr="$(jq '.statusCheckRollup = ([.statusCheckRollup[]?
+            | . + {_k: (.name // .context // "?"), _t: (.startedAt // .createdAt // .completedAt // "")}]
+          | group_by(._k) | map(sort_by(._t) | last | del(._k, ._t)))' <<<"$pr")"
+  # Efter labelen tæller kun kørsler der er startet efter den. Den forrige kørsels røde
+  # release-gate må ikke stoppe kortet, før den nye kørsel har nået at dukke op.
+  if [ -n "$since" ]; then
+    pr="$(jq --arg s "$since" '.statusCheckRollup = [.statusCheckRollup[]?
+            | select((.startedAt // .createdAt // "") >= $s)]' <<<"$pr")"
+    if [ "$(jq '.statusCheckRollup | length' <<<"$pr")" -eq 0 ]; then
+      [ "$(date +%s)" -ge "$deadline" ] && { out "UDFALD: ventetid udløbet — ingen checks startede efter $RELEASE_LABEL · $url"; exit 1; }
+      out "venter: ingen nye checks endnu efter $RELEASE_LABEL …"; sleep 30; continue
+    fi
+  fi
   red="$(jq -r '[.statusCheckRollup[]? | select(
             (.conclusion // "" | IN("FAILURE","CANCELLED","TIMED_OUT","ACTION_REQUIRED","STARTUP_FAILURE"))
             or (.state // "" | IN("FAILURE","ERROR")))

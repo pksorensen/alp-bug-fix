@@ -5,7 +5,7 @@
     "type": "dispatch_worker",
     "run": {
       "command": "rm -rf /tmp/alp-bug-fix && git clone --quiet --depth 1 https://github.com/pksorensen/alp-bug-fix /tmp/alp-bug-fix && bash /tmp/alp-bug-fix/tools/finish.sh",
-      "timeoutMs": 1800000
+      "timeoutMs": 7200000
     }
   }
 }
