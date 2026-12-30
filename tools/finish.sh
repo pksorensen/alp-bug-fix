@@ -29,7 +29,8 @@ set -uo pipefail
 
 BRANCH_PREFIX="${BRANCH_PREFIX:-alp/bug-}"
 WAIT_MINUTES="${WAIT_MINUTES:-100}"
-RELEASE_LABEL="${RELEASE_LABEL:-ready-to-release}"
+RELEASE_LABEL="${RELEASE_LABEL:-}"   # tom = ingen label; kun til repoer hvis merge-krav venter på en
+NO_CHECKS_GRACE_SECONDS="${NO_CHECKS_GRACE_SECONDS:-180}"
 DRY_RUN="${DRY_RUN:-0}"
 
 out() { echo "$*"; }
@@ -110,28 +111,33 @@ esac
 [ "$(jq -r .isDraft <<<"$pr")" = "true" ] && { out "UDFALD: udkast — PR'et er markeret som udkast; linjen merger ikke et udkast · $url"; exit 1; }
 [ "$(jq -r .reviewDecision <<<"$pr")" = "CHANGES_REQUESTED" ] && { out "UDFALD: ændringer ønsket — en reviewer har bedt om ændringer på GitHub · $url"; exit 1; }
 
-# Repoer hvis merge-krav venter på en label (agentic-live-www: `ready-to-release` starter
-# e2e + deploy-staging, og release-gate er rød uden dem) får den sat her — EFTER sidste
-# opdatering af grenen, for labeled-eventen ER triggeren, og CI fjerner labelen igen når
-# kørslen starter. Et repo uden labelen springer det hele over.
-has_label=0
-labels="$(gh label list --repo "$REPO" --limit 200 --json name -q '.[].name' 2>/dev/null || true)"
-if grep -qx -- "$RELEASE_LABEL" <<<"$labels"; then
-  has_label=1
-fi
-if [ "$(jq -r .mergeStateStatus <<<"$pr")" = "BEHIND" ]; then
+# Grenen skal være på højde med standardgrenen (agentic-live-www's ruleset kræver det),
+# og checks skal være kørt på DET head der merges. Et almindeligt bugfix-PR kører
+# repoets hurtige checks; e2e hører til releasen, ikke til PR'et (Poul, 30/12).
+# RELEASE_LABEL kan sættes for et repo der alligevel kræver en trigger-label; tom
+# (standard) betyder ingen label.
+since=""
+update_branch() {
   out "Grenen er bagud — opdaterer den fra standardgrenen …"
   gh pr update-branch "$num" --repo "$REPO" >/dev/null 2>&1 \
     || { out "UDFALD: konflikt — grenen kunne ikke opdateres automatisk · $url"; exit 1; }
+  updates=$((updates + 1))
+  head_changed_at=$(date +%s)
   sleep 20
-fi
-if [ "$has_label" = "1" ]; then
-  gh api -X DELETE "repos/$REPO/issues/$num/labels/$RELEASE_LABEL" >/dev/null 2>&1 || true
-  gh api -X POST "repos/$REPO/issues/$num/labels" -f "labels[]=$RELEASE_LABEL" >/dev/null 2>&1 \
-    || fail_setup "kunne ikke sætte labelen $RELEASE_LABEL"
-  since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  out "Satte $RELEASE_LABEL — repoets fulde gate (fx e2e) kører nu; det kan tage en time."
-  sleep 30
+}
+updates=0
+head_changed_at=$(date +%s)
+[ "$(jq -r .mergeStateStatus <<<"$pr")" = "BEHIND" ] && update_branch
+if [ -n "$RELEASE_LABEL" ]; then
+  labels="$(gh label list --repo "$REPO" --limit 200 --json name -q '.[].name' 2>/dev/null || true)"
+  if grep -qx -- "$RELEASE_LABEL" <<<"$labels"; then
+    gh api -X DELETE "repos/$REPO/issues/$num/labels/$RELEASE_LABEL" >/dev/null 2>&1 || true
+    gh api -X POST "repos/$REPO/issues/$num/labels" -f "labels[]=$RELEASE_LABEL" >/dev/null 2>&1 \
+      || fail_setup "kunne ikke sætte labelen $RELEASE_LABEL"
+    since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    out "Satte $RELEASE_LABEL."
+    sleep 30
+  fi
 fi
 
 # Vent på checks der stadig kører, og på at GitHub har regnet mergebarheden ud.
@@ -150,6 +156,12 @@ while :; do
   esac
   # En kladde undervejs er et menneskes «vent»: stop i stedet for at merge den.
   [ "$(jq -r .isDraft <<<"$pr")" = "true" ] && { out "UDFALD: udkast — PR'et blev sat som udkast undervejs; linjen merger ikke · $url"; exit 1; }
+  # Er en anden merget imens, er grenen bagud igen: opdatér (højst 3 gange) og vent på nye checks.
+  # (Lige efter en opdatering kan GitHub stadig vise den gamle BEHIND; giv det et minut.)
+  if [ "$(jq -r .mergeStateStatus <<<"$pr")" = "BEHIND" ] && [ $(( $(date +%s) - head_changed_at )) -ge 60 ]; then
+    [ "$updates" -ge 3 ] && { out "UDFALD: bagud — grenen blev ved med at komme bagud (andre merger samtidig) · $url"; exit 1; }
+    update_branch; continue
+  fi
   mergeable="$(jq -r .mergeable <<<"$pr")"
   [ "$mergeable" = "CONFLICTING" ] && { out "UDFALD: konflikt — PR'et kan ikke merges uden at løse konflikter · $url"; exit 1; }
 
@@ -169,6 +181,15 @@ while :; do
       [ "$(date +%s)" -ge "$deadline" ] && { out "UDFALD: ventetid udløbet — ingen checks startede efter $RELEASE_LABEL · $url"; exit 1; }
       out "venter: ingen nye checks endnu efter $RELEASE_LABEL …"; sleep 30; continue
     fi
+  fi
+  # Ingen checks på dette head endnu (typisk lige efter en opdatering af grenen): vent.
+  # Rulesettet har admin-bypass, så GitHub kan ikke regnes med til at afvise et merge
+  # uden checks. Har repoet slet ingen CI, merges der efter NO_CHECKS_GRACE_SECONDS.
+  if [ "$(jq '.statusCheckRollup | length' <<<"$pr")" -eq 0 ]; then
+    if [ $(( $(date +%s) - head_changed_at )) -lt "$NO_CHECKS_GRACE_SECONDS" ]; then
+      out "venter: ingen checks på det nye head endnu …"; sleep 20; continue
+    fi
+    [ "$updates" -gt 0 ] && { out "UDFALD: ingen checks — ingen CI startede på det opdaterede head · $url"; exit 1; }
   fi
   red="$(jq -r '[.statusCheckRollup[]? | select(
             (.conclusion // "" | IN("FAILURE","CANCELLED","TIMED_OUT","ACTION_REQUIRED","STARTUP_FAILURE"))

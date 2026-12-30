@@ -139,6 +139,8 @@ conventional commit: `fix: …`, eller `fix(<område>): …` hvis repoet bruger 
 - `<test>` — fejlede før rettelsen, består efter
 - `<typecheck/byg>` — grøn
 
+Kort: <linket «Kort på agentics.dk» fra prompten>
+
 <!-- alp-bug-fix kort:<hele kort-id'et> -->
 ```
 

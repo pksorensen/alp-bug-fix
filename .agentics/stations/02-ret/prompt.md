@@ -2,6 +2,8 @@ Projekt: {{project.name}}
 
 Kort-id: {{task.id}}
 
+Kort på agentics.dk: {{task.url}}
+
 ## Fejlen på kortet
 
 **{{task.title}}**
