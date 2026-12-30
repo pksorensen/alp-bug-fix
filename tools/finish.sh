@@ -127,6 +127,13 @@ update_branch() {
 }
 updates=0
 head_changed_at=$(date +%s)
+# Lige efter at main har flyttet sig (fx når linjen netop har merget et andet kort) svarer
+# GitHub UNKNOWN i et stykke tid. Vent på et rigtigt svar, ellers bliver en bagud gren
+# ikke opdateret, og dens gamle røde checks stopper kortet.
+for _ in $(seq 1 12); do
+  [ "$(jq -r .mergeStateStatus <<<"$pr")" != "UNKNOWN" ] && break
+  sleep 10; pr="$(view)" || fail_setup "gh pr view #$num fejlede"
+done
 [ "$(jq -r .mergeStateStatus <<<"$pr")" = "BEHIND" ] && update_branch
 if [ -n "$RELEASE_LABEL" ]; then
   labels="$(gh label list --repo "$REPO" --limit 200 --json name -q '.[].name' 2>/dev/null || true)"
@@ -157,8 +164,9 @@ while :; do
   # En kladde undervejs er et menneskes «vent»: stop i stedet for at merge den.
   [ "$(jq -r .isDraft <<<"$pr")" = "true" ] && { out "UDFALD: udkast — PR'et blev sat som udkast undervejs; linjen merger ikke · $url"; exit 1; }
   # Er en anden merget imens, er grenen bagud igen: opdatér (højst 3 gange) og vent på nye checks.
-  # (Lige efter en opdatering kan GitHub stadig vise den gamle BEHIND; giv det et minut.)
-  if [ "$(jq -r .mergeStateStatus <<<"$pr")" = "BEHIND" ] && [ $(( $(date +%s) - head_changed_at )) -ge 60 ]; then
+  # (Lige efter linjens EGEN opdatering kan GitHub stadig vise den gamle BEHIND; giv det et minut.)
+  if [ "$(jq -r .mergeStateStatus <<<"$pr")" = "BEHIND" ] \
+     && { [ "$updates" -eq 0 ] || [ $(( $(date +%s) - head_changed_at )) -ge 60 ]; }; then
     [ "$updates" -ge 3 ] && { out "UDFALD: bagud — grenen blev ved med at komme bagud (andre merger samtidig) · $url"; exit 1; }
     update_branch; continue
   fi
