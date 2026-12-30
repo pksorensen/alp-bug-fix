@@ -123,6 +123,8 @@ while :; do
     MERGED) out "UDFALD: merget — merget på GitHub undervejs · $url"; exit 0 ;;
     CLOSED) out "UDFALD: lukket — PR'et blev lukket uden merge · $url"; exit 1 ;;
   esac
+  # En kladde undervejs er et menneskes «vent»: stop i stedet for at merge den.
+  [ "$(jq -r .isDraft <<<"$pr")" = "true" ] && { out "UDFALD: udkast — PR'et blev sat som udkast undervejs; linjen merger ikke · $url"; exit 1; }
   mergeable="$(jq -r .mergeable <<<"$pr")"
   [ "$mergeable" = "CONFLICTING" ] && { out "UDFALD: konflikt — PR'et kan ikke merges uden at løse konflikter · $url"; exit 1; }
 
