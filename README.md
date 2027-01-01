@@ -6,7 +6,7 @@ projektets repo, retter den med en fokuseret test som et pull request, og parker
 en port. Et menneske godkender, og linjen merger.
 
 ```
-Undersøg ──success──▶ Ret ──success──▶ ⛩ PR godkendt ──▶ Afslut ──success──▶ Rettet
+Undersøg ──success──▶ Ret ──success──▶ ⛩ PR godkendt ──▶ Opdater ⇄ Konflikt ──▶ Afslut ──success──▶ Rettet
     │                  │                                    │
     └────failure───────┴──────────failure───────────────────┴──failure──▶ Stoppet
 ```
@@ -23,6 +23,8 @@ titlen `Bug: …`.
 | **Undersøg** | agent, ~20 min | Læser kortet, finder årsagen i repoet og skriver en diagnose: årsag med fil og linje, den planlagte rettelse, testen der beviser den, og de præcise kommandoer for det berørte område. Ændrer intet. | Diagnosen står på kortet | Ikke en fejl, årsagen ikke fundet, fejlen ligger i et submodule eller et andet repo, eller for stor til én PR |
 | **Ret** | agent | Skriver en test der fejler, retter fejlen så den består, kører den fokuserede test og typecheck for de berørte filer, pusher grenen og åbner et PR med titlen `fix: …`. | Et åbent PR med kortets markør findes på GitHub | Grenen findes, diagnosen holder ikke, rødt før eller efter, fejlen kan ikke bevises eller testes |
 | ⛩ **PR godkendt** | port | Et menneske læser PR'et. | — | — |
+| **Opdater** | kodetrin | Bringer kortets PR på højde med standardgrenen. | Opdateret, eller noget «Afslut» skal afgøre | Ægte konflikt med standardgrenen |
+| **Konflikt** | agent | Merger standardgrenen ind i det samme PR og løser konflikten, så begge sider virker. Ændrer ikke rettelsen, så der er ingen ny port. Højst to runder. | Konflikten er løst og pushet → «Opdater» | Kræver en beslutning, rødt efter merge, tredje runde |
 | **Afslut** | kodetrin | Finder kortets eget PR med `gh` og afgør kortet på GitHubs tilstand. | Merget (allerede, eller squash-merget nu) | Lukket uden merge, konflikt, røde checks, ændringer ønsket, udkast, ventetid udløbet |
 | **Rettet** / **Stoppet** | ingen | Endestationer. | | |
 

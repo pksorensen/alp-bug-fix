@@ -1,8 +1,12 @@
 [
-  { "from": "undersoeg", "to": "ret",     "condition": "success" },
-  { "from": "undersoeg", "to": "stopped", "condition": "failure" },
-  { "from": "ret",       "to": "finish",  "condition": "success", "gate": "pr-godkendt" },
-  { "from": "ret",       "to": "stopped", "condition": "failure" },
-  { "from": "finish",    "to": "done",    "condition": "success" },
-  { "from": "finish",    "to": "stopped", "condition": "failure" }
+  {"from": "undersoeg", "to": "ret", "condition": "success"},
+  {"from": "undersoeg", "to": "stopped", "condition": "failure"},
+  {"from": "ret", "to": "opdater", "condition": "success", "gate": "pr-godkendt"},
+  {"from": "ret", "to": "stopped", "condition": "failure"},
+  {"from": "opdater", "to": "finish", "condition": "success"},
+  {"from": "opdater", "to": "konflikt", "condition": "failure"},
+  {"from": "konflikt", "to": "opdater", "condition": "success"},
+  {"from": "konflikt", "to": "stopped", "condition": "failure"},
+  {"from": "finish", "to": "done", "condition": "success"},
+  {"from": "finish", "to": "stopped", "condition": "failure"}
 ]

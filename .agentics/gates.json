@@ -2,7 +2,7 @@
   {
     "id": "pr-godkendt",
     "name": "PR godkendt",
-    "description": "Linjen har rettet fejlen på kortet i et pull request, med en test der fejlede før rettelsen og består efter. Linket står i kortets seneste kommentar. Læs ændringen på GitHub, og se at testen faktisk rammer fejlen. Godkend her, så merger stationen «Afslut» PR'et (squash), når checks er grønne. Har du allerede merget PR'et på GitHub, skal du stadig godkende her — kortet flytter sig ikke af sig selv, og «Afslut» ser at PR'et er merget og lukker kortet som «Rettet». Vil du ikke have rettelsen: luk PR'et på GitHub og flyt kortet til «Stoppet». «Afslut» finder kun dette korts eget PR, så andre åbne bugfix-PR'er bliver aldrig merget herfra.",
+    "description": "Linjen har rettet fejlen på kortet i et pull request, med en test der fejlede før rettelsen og består efter. Linket står i kortets seneste kommentar. Læs ændringen på GitHub, og se at testen faktisk rammer fejlen. Godkend her, så bringer «Opdater» PR'et på højde med standardgrenen (en agent løser en eventuel konflikt uden at ændre rettelsen), og «Afslut» merger det (squash), når checks er grønne. Har du allerede merget PR'et på GitHub, skal du stadig godkende her — kortet flytter sig ikke af sig selv, og «Afslut» ser at PR'et er merget og lukker kortet som «Rettet». Vil du ikke have rettelsen: luk PR'et på GitHub og flyt kortet til «Stoppet». «Afslut» finder kun dette korts eget PR, så andre åbne bugfix-PR'er bliver aldrig merget herfra.",
     "requiresApproval": true
   }
 ]
